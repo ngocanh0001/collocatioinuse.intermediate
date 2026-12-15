@@ -83,7 +83,7 @@ const hasAI=typeof sel==='number'||/^\d+$/.test(sel);
 $('#bar').innerHTML=`<select id="sel" style="max-width:100%">${o}</select>`+(hasAI?`<button id="gen">✨ ${D.find(x=>x.n==sel).a?'Bổ sung thêm cụm':(AI[sel]?'Tạo lại':'Tạo')+' nghĩa'} bằng AI (bài này)</button>`:'<button id="gall">✨ Tạo nghĩa cho tất cả bài</button>')+`<span class="st" id="msg">${esc(busy)}</span>`;
 $('#sel').value=sel;$('#sel').onchange=e=>{sel=e.target.value;bar();start()};
 if($('#gen'))$('#gen').onclick=()=>gen(+sel);if($('#gall'))$('#gall').onclick=genAll}
-async function gen(n,quiet){if(!sample)sample=await claude.use('sample');if(!sample){busy='AI không khả dụng';bar();return false}
+async function gen(n,quiet){if(!sample)sample=await useCap('sample');if(!sample){busy='AI không khả dụng';bar();return false}
 const u=D.find(x=>x.n==n);busy='Đang tạo bài '+n+'…';if(!quiet)bar();
 const seeds=cards(n).map(c=>c.c).join('; ');
 const p=`Bạn là giáo viên tiếng Anh. Dưới đây là văn bản trích (có thể lộn xộn) của Bài ${n} "${u.t}" trong sách English Collocations in Use Intermediate, cùng các collocation đã trích: ${seeds}\n\nVĂN BẢN:\n${u.r}\n\nQUY TẮC NGHIÊM NGẶT: định nghĩa tiếng Anh phải đúng nghĩa và đúng văn phong như Cambridge Learner’s Dictionary (ngắn, từ đơn giản); nghĩa tiếng Việt phải đúng với nghĩa trong ngữ cảnh của cụm như từ điển Cambridge Anh-Việt, không dịch từng từ. Ưu tiên nghĩa/ghi chú mà chính sách giải thích. Nếu không chắc chắn 100% về một cụm thì đặt \"sure\":false. Không bịa.\n\nHãy liệt kê TẤT CẢ collocation được dạy trong bài (20-40 cụm, gồm cả các cụm trong bảng và phần giải thích, mỗi cụm là một cụm hoàn chỉnh như "make a decision", "highly unlikely"). Chỉ trả về JSON mảng: [{"c":"cụm","en":"định nghĩa tiếng Anh ngắn","vi":"nghĩa tiếng Việt ngắn","ex":"câu ví dụ chứa nguyên văn cụm c (ưu tiên câu trong sách)","exvi":"bản dịch tiếng Việt tự nhiên của câu ex","syn":"một từ/cụm đồng nghĩa hoặc rỗng","sure":true}]`;
@@ -139,7 +139,7 @@ try{CU=JSON.parse(localStorage.getItem('cc_cu:'+email)||'[]')}catch(e){CU=[]}
 try{IP=JSON.parse(localStorage.getItem('cc_ipa:'+email)||'{}')}catch(e){IP={}}
 try{P=JSON.parse(localStorage.getItem('cc_p:'+email)||'{}');AI=JSON.parse(localStorage.getItem('cc_ai:'+email)||'{}')}catch(e){P={};AI={}}
 db=null;$('#gate').style.display='none';$('#who').textContent='👤 '+email;$('#out').style.display='';$('#addb').style.display='';home();
-try{dbm=await claude.use('db');if(dbm){db=dbm;const d=await db.doc('hist/'+email).get();if(d.exists){try{P={...JSON.parse(d.data().j),...P}}catch(e){}}
+try{dbm=await useCap('db');if(dbm){db=dbm;const d=await db.doc('hist/'+email).get();if(d.exists){try{P={...JSON.parse(d.data().j),...P}}catch(e){}}
 try{const w=await db.doc('hist/'+email+':cu').get();if(w.exists){const r=JSON.parse(w.data().j);const hv=new Set(CU.map(c=>c.c.toLowerCase()));CU=[...CU,...r.filter(c=>!hv.has(c.c.toLowerCase()))]}}catch(e){}
 try{const q=await db.doc('hist/'+email+':ipa').get();if(q.exists)IP={...JSON.parse(q.data().j),...IP}}catch(e){}
 for(const u of D){try{const s=await db.doc('hist/'+email+':ai'+u.n).get();if(s.exists&&!AI[u.n])AI[u.n]=JSON.parse(s.data().j)}catch(e){}}
@@ -148,13 +148,13 @@ function gate(){$('#gate').style.display='flex';$('#out').style.display='none';$
 function tryGate(){const v=$('#gm').value.trim();if(!/^[a-z0-9._%+-]+@gmail\.com$/i.test(v)){$('#ge').textContent='Vui lòng nhập đúng địa chỉ Gmail (đuôi @gmail.com).';return}login(v)}
 $('#gb').onclick=tryGate;$('#gm').addEventListener('keydown',e=>{if(e.key==='Enter')tryGate()});
 $('#back').onclick=()=>{try{speechSynthesis.cancel()}catch(e){}home()};
-$('#mb').addEventListener('keydown',e=>e.stopPropagation());$('#out').onclick=()=>openSettings();$('#addb').onclick=()=>openAdd();claude.use('downloads').then(x=>DL=x).catch(()=>{});
-(()=>{let e='';try{e=localStorage.getItem('cc_email')||''}catch(x){}if(e)login(e);else gate()})();
+$('#mb').addEventListener('keydown',e=>e.stopPropagation());$('#out').onclick=()=>openSettings();$('#addb').onclick=()=>openAdd();useCap('downloads').then(x=>DL=x).catch(()=>{});
+(()=>{let e='';try{e=localStorage.getItem('cc_email')||''}catch(x){}gate();if(e)$('#gm').value=e})();
 
 
 function ipaSave(){try{localStorage.setItem('cc_ipa:'+email,JSON.stringify(IP))}catch(e){}if(db)db.doc('hist/'+email+':ipa').set({j:JSON.stringify(IP)}).catch(()=>{})}
 async function prefetchIpa(from){if(ipaBusy)return;const need=Q.slice(from,from+8).filter(c=>!IP[c.id]);if(!need.length)return;
-try{if(!sample)sample=await claude.use('sample');if(!sample)return}catch(e){return}
+try{if(!sample)sample=await useCap('sample');if(!sample)return}catch(e){return}
 ipaBusy=true;try{const p='Viết phiên âm IPA (giọng Anh-Mỹ, đặt trong dấu / /) cho từng collocation và từng câu ví dụ dưới đây. Chỉ trả về JSON mảng cùng thứ tự: [{"c":"/…/","e":"/…/"}].\n'+JSON.stringify(need.map(c=>({c:c.c,e:c.ex})));
 const r=await sample.json(p);if(Array.isArray(r))need.forEach((c,i)=>{if(r[i]&&r[i].c)IP[c.id]={c:r[i].c,e:r[i].e||''}});ipaSave()}catch(e){}
 ipaBusy=false;if(view==='study'&&mode==='card'&&flip)render()}
@@ -184,7 +184,7 @@ $('#a0').value=lastU;$('#a0').onchange=()=>{lastU=$('#a0').value};$('#acl').oncl
 $('#asv').onclick=()=>{const c=$('#a1').value.trim();if(!c){mmsg('am','Hãy nhập cụm từ.');return}
 const n=addCards([{c,en:$('#a2').value.trim(),vi:$('#a3').value.trim(),ex:$('#a4').value.trim(),exvi:$('#a5').value.trim()}],$('#a0').value);
 mmsg('am',n?'Đã lưu vào '+unitName($('#a0').value)+'.':'Cụm này đã có trong mục đã chọn.');if(n){for(let i=1;i<=5;i++)$('#a'+i).value=''}home();$('#a1').focus()}}
-async function getSample(){if(!sample)sample=await claude.use('sample');return sample}
+async function getSample(){if(!sample)sample=await useCap('sample');return sample}
 async function aiFill(){const p=$('#a1').value.trim();if(!p){mmsg('am','Hãy nhập cụm từ trước.');return}
 const s=await getSample();if(!s){mmsg('am','Chưa dùng được AI ở máy này.');return}
 mmsg('am','Đang hỏi AI…');try{const r=await s.json('Cho collocation tiếng Anh "'+p+'". Chỉ trả về JSON: {"en":"định nghĩa tiếng Anh ngắn theo kiểu từ điển Cambridge","vi":"nghĩa tiếng Việt ngắn","ex":"một câu ví dụ chứa nguyên văn cụm","exvi":"bản dịch tiếng Việt của câu ví dụ"}');
@@ -206,13 +206,16 @@ $('#s3').onclick=async()=>{const v=$('#s1').value.trim().toLowerCase();if(!/^[a-
 if($('#s2').checked){try{localStorage.setItem('cc_p:'+v,JSON.stringify(P));localStorage.setItem('cc_ai:'+v,JSON.stringify(AI));localStorage.setItem('cc_ipa:'+v,JSON.stringify(IP));localStorage.setItem('cc_cu:'+v,JSON.stringify(CU))}catch(e){}
 const keep={P,AI,IP,CU};await login(v);P={...P,...keep.P};save();cuSave();ipaSave();Object.keys(keep.AI).forEach(k=>{AI[k]=keep.AI[k];saveAI(k)})}else{await login(v)}
 closeModal();home()}}
-async function exportFile(kind){const d=DL||await claude.use('downloads');if(!d){mmsg('sm','Máy này không hỗ trợ tải file.');return}
+async function exportFile(kind){const d=DL||await useCap('downloads');
 const who=email.replace(/[^a-z0-9]/gi,'_');let name,data;
 if(kind==='json'){name='lich-su-hoc-'+who+'.json';data=JSON.stringify({app:document.title,email,exported:new Date().toISOString(),progress:P,custom:CU,ai:AI,ipa:IP},null,1)}
 else{const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';const rows=[['Bài','Cụm từ','Nghĩa tiếng Anh','Nghĩa tiếng Việt','Ví dụ','Dịch ví dụ','Trạng thái','Làm sai'].map(q).join(',')];
 all().forEach(c=>{const p=P[c.id]||{};rows.push([c.n===0?'Từ của tôi':'Bài '+c.n,c.c,c.en,c.vi,c.ex,c.exvi,p.k===1?'Thuộc':p.k===0?'Chưa thuộc':'Mới',(p.t||p.q)?'Có':''].map(q).join(','))});
 name='danh-sach-the-'+who+'.csv';data='\uFEFF'+rows.join('\r\n')}
+if(!d){localSave(name,data,kind==='json'?'application/json':'text/csv;charset=utf-8');mmsg('sm','Đã xuất file.');return}
 try{await d.save({filename:name,data});mmsg('sm','Đã xuất file.')}catch(e){mmsg('sm',e&&e.code==='declined'?'Bạn đã hủy.':'Không xuất được: '+((e&&(e.message||e.code))||''))}}
+async function useCap(n){try{return (typeof claude!=='undefined'&&claude&&claude.use)?await claude.use(n):null}catch(e){return null}}
+function localSave(name,data,mime){const b=new Blob([data],{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function nav(){}
 function bar(){if(view==='home')home()}
 function begin(m,s){mode=m;sel=s;view='study';$('#hd').style.display='none';$('#home').style.display='none';$('#study').style.display='block';scrollTo(0,0);start()}
